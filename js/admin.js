@@ -426,9 +426,13 @@
     if (!c) { rows = []; partsError = "연결이 없습니다"; renderParts(); return Promise.resolve([]); }
     if (!more) renderParts(true);
     var from = page * PAGE;
+    // 정렬은 에디터 공용 부품 창(js/public-library.js)과 같은 sort_key → name → public_key (2026-12-07).
+    // 이름 속 값 순서(SMPS 35→350 · 저항 1Ω→1MΩ)로 서고, 뒤의 둘은 60개씩 끊어 읽을 때 순서를 고정한다.
+    // 칸·계산은 supabase/08_part_sort_key.sql — 그 SQL 이 먼저 실행돼 있어야 이 조회가 된다.
     var q = c.from("public_components")
       .select("public_key,name,spec,category,category_id,thumbnail_url,terminal_count,status,price", { count: "exact" })
-      .order("name", { ascending: true }).range(from, from + PAGE - 1);
+      .order("sort_key", { ascending: true }).order("name", { ascending: true }).order("public_key", { ascending: true })
+      .range(from, from + PAGE - 1);
     if (selected === UNFILED) q = q.is("category_id", null);
     else if (selected) {
       var ids = WE.categories.idsFor(selected);   // 대분류면 하위까지 포함

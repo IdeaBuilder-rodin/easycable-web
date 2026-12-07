@@ -94,9 +94,18 @@ WE.publicLibrary = (function () {
     // 실패하면 직전에 보던 목록을 유지할 수 있도록 성공하기 전에는 rows를 비우지 않는다.
     if (reset) page = 0;
     var from = page * PAGE_SIZE;
+    /* 정렬은 이름(글자)이 아니라 DB 의 정렬 키 sort_key 로 한다 (2026-12-07 고원빈 「작은 용량부터」).
+       글자 정렬이면 「100」이 「35」 앞에 오고 10kΩ·10Ω 가 붙는다. sort_key 는 이름 속 숫자를
+       단위 접두어(k·M…)까지 곱한 값으로 바꿔 둔 것이라 SMPS 35→350 · 저항 1Ω→1MΩ 로 선다
+       (supabase/08_part_sort_key.sql — 트리거가 이름이 바뀔 때마다 다시 만든다).
+       뒤의 name·public_key 는 키가 같은 부품끼리 순서를 고정한다 — 30개씩 끊어 읽을 때
+       순서가 흔들리면 다음 쪽에서 빠지거나 겹치는 부품이 생긴다.
+       ⚠ 08 SQL 이 먼저 실행돼 있어야 한다. 칸이 없으면 이 조회가 실패한다. */
     var q = c.from("public_components")
       .select("public_key,version,name,spec,category,category_id,thumbnail_url,image_url,terminal_count,price,has_datasheet", { count: "exact" })
-      .eq("status", "published").order("name", { ascending: true }).range(from, from + PAGE_SIZE - 1);
+      .eq("status", "published")
+      .order("sort_key", { ascending: true }).order("name", { ascending: true }).order("public_key", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
     var ids = WE.categories.idsFor(categoryId);
     if (ids) q = q.in("category_id", ids);
     var text = queryText().replace(/[%_]/g, "");
